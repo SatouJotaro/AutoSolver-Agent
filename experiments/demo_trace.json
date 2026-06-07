@@ -1,0 +1,268 @@
+{
+  "best": {
+    "aggregate": {
+      "avg_accepted_min_objective": 1105.34958,
+      "avg_elapsed_seconds": 5.456645,
+      "avg_penalty90_proxy": 1634.501627,
+      "cases": 3,
+      "coverage_ratio": 1.0,
+      "covered_tasks": 120,
+      "description": "Current submit solver.",
+      "duplicate_courier_count": 0,
+      "duplicate_task_count": 76,
+      "invalid_count": 0,
+      "source": "solver.py",
+      "strategy": "current_solver",
+      "task_count": 120
+    },
+    "cases": [
+      {
+        "accepted_min_objective": 604.644662,
+        "assigned_groups": 40,
+        "avg_score_per_task": 31.67025,
+        "avg_willingness_per_group": 1.671733,
+        "case": "data/large_seed301.txt",
+        "courier_count": 80,
+        "coverage_ratio": 1.0,
+        "covered_tasks": 40,
+        "duplicate_courier_count": 0,
+        "duplicate_task_count": 40,
+        "elapsed_seconds": 3.639096,
+        "expected_unaccepted_proxy": 0.920609,
+        "invalid_count": 0,
+        "invalid_examples": [],
+        "penalty90_proxy": 1349.664793,
+        "profile": "normal",
+        "rows": 33780,
+        "task_count": 40,
+        "total_score": 1266.81
+      },
+      {
+        "accepted_min_objective": 1658.654378,
+        "assigned_groups": 40,
+        "avg_score_per_task": 27.94365,
+        "avg_willingness_per_group": 0.802055,
+        "case": "synthetic/low_willingness_x050.txt",
+        "courier_count": 80,
+        "coverage_ratio": 1.0,
+        "covered_tasks": 40,
+        "duplicate_courier_count": 0,
+        "duplicate_task_count": 35,
+        "elapsed_seconds": 7.55733,
+        "expected_unaccepted_proxy": 14.28824,
+        "invalid_count": 0,
+        "invalid_examples": [],
+        "penalty90_proxy": 2403.687627,
+        "profile": "low_willingness",
+        "rows": 33780,
+        "task_count": 40,
+        "total_score": 1117.746
+      },
+      {
+        "accepted_min_objective": 1052.749699,
+        "assigned_groups": 37,
+        "avg_score_per_task": 17.09985,
+        "avg_willingness_per_group": 0.885322,
+        "case": "synthetic/scarce_couriers_050.txt",
+        "courier_count": 40,
+        "coverage_ratio": 1.0,
+        "covered_tasks": 40,
+        "duplicate_courier_count": 0,
+        "duplicate_task_count": 1,
+        "elapsed_seconds": 5.173509,
+        "expected_unaccepted_proxy": 5.179538,
+        "invalid_count": 0,
+        "invalid_examples": [],
+        "penalty90_proxy": 1150.15246,
+        "profile": "scarce_courier",
+        "rows": 16861,
+        "task_count": 40,
+        "total_score": 683.994
+      }
+    ]
+  },
+  "best_strategy": "current_solver",
+  "cases": [
+    "data/large_seed301.txt",
+    "synthetic/low_willingness_x050.txt",
+    "synthetic/scarce_couriers_050.txt"
+  ],
+  "objective": "accepted-min",
+  "penalty": 90.0,
+  "profiles": {
+    "data/large_seed301.txt": {
+      "avg_single_willingness": 0.52645,
+      "avg_willingness": 0.299973,
+      "candidate_rows": 33780,
+      "courier_count": 80,
+      "label": "normal",
+      "scarcity": 2.0,
+      "task_count": 40
+    },
+    "synthetic/low_willingness_x050.txt": {
+      "avg_single_willingness": 0.263224,
+      "avg_willingness": 0.150082,
+      "candidate_rows": 33780,
+      "courier_count": 80,
+      "label": "low_willingness",
+      "scarcity": 2.0,
+      "task_count": 40
+    },
+    "synthetic/scarce_couriers_050.txt": {
+      "avg_single_willingness": 0.528606,
+      "avg_willingness": 0.30259,
+      "candidate_rows": 16861,
+      "courier_count": 40,
+      "label": "scarce_courier",
+      "scarcity": 1.0,
+      "task_count": 40
+    }
+  },
+  "trace": [
+    {
+      "aggregate": {
+        "avg_accepted_min_objective": 1105.34958,
+        "avg_elapsed_seconds": 5.456645,
+        "avg_penalty90_proxy": 1634.501627,
+        "cases": 3,
+        "coverage_ratio": 1.0,
+        "covered_tasks": 120,
+        "description": "Current submit solver.",
+        "duplicate_courier_count": 0,
+        "duplicate_task_count": 76,
+        "invalid_count": 0,
+        "source": "solver.py",
+        "strategy": "current_solver",
+        "task_count": 120
+      },
+      "decision": "kept",
+      "ranking_key": [
+        0,
+        0,
+        0,
+        1105.34958,
+        1634.501627,
+        5.456645
+      ],
+      "reason": "first complete evaluation",
+      "round": 1,
+      "strategy": "current_solver"
+    },
+    {
+      "aggregate": {
+        "avg_accepted_min_objective": 1156.271985,
+        "avg_elapsed_seconds": 2.952834,
+        "avg_penalty90_proxy": 1677.934451,
+        "cases": 3,
+        "coverage_ratio": 1.0,
+        "covered_tasks": 120,
+        "description": "Archived normal-profile accepted-min overlap strategy.",
+        "duplicate_courier_count": 0,
+        "duplicate_task_count": 70,
+        "invalid_count": 0,
+        "source": "solvers/solver_v038_normal_accepted_min_overlap.py",
+        "strategy": "archived_normal_v038",
+        "task_count": 120
+      },
+      "decision": "discarded",
+      "ranking_key": [
+        0,
+        0,
+        0,
+        1156.271985,
+        1677.934451,
+        2.952834
+      ],
+      "reason": "ranking key did not improve incumbent",
+      "round": 2,
+      "strategy": "archived_normal_v038"
+    },
+    {
+      "aggregate": {
+        "avg_accepted_min_objective": 1170.854623,
+        "avg_elapsed_seconds": 2.959427,
+        "avg_penalty90_proxy": 1702.795304,
+        "cases": 3,
+        "coverage_ratio": 1.0,
+        "covered_tasks": 120,
+        "description": "Archived low-cap strategy used as a comparison baseline.",
+        "duplicate_courier_count": 0,
+        "duplicate_task_count": 70,
+        "invalid_count": 0,
+        "source": "solvers/solver_v037_low_cap26.py",
+        "strategy": "archived_lowcap_v037",
+        "task_count": 120
+      },
+      "decision": "discarded",
+      "ranking_key": [
+        0,
+        0,
+        0,
+        1170.854623,
+        1702.795304,
+        2.959427
+      ],
+      "reason": "ranking key did not improve incumbent",
+      "round": 3,
+      "strategy": "archived_lowcap_v037"
+    },
+    {
+      "aggregate": {
+        "avg_accepted_min_objective": 1274.123231,
+        "avg_elapsed_seconds": 2.869078,
+        "avg_penalty90_proxy": 1540.646514,
+        "cases": 3,
+        "coverage_ratio": 1.0,
+        "covered_tasks": 120,
+        "description": "Archived low-willingness overlap strategy used as a diagnostic control.",
+        "duplicate_courier_count": 0,
+        "duplicate_task_count": 28,
+        "invalid_count": 0,
+        "source": "solvers/solver_v019_low_mid_overlap.py",
+        "strategy": "legacy_low_v019",
+        "task_count": 120
+      },
+      "decision": "discarded",
+      "ranking_key": [
+        0,
+        0,
+        0,
+        1274.123231,
+        1540.646514,
+        2.869078
+      ],
+      "reason": "ranking key did not improve incumbent",
+      "round": 4,
+      "strategy": "legacy_low_v019"
+    },
+    {
+      "aggregate": {
+        "avg_accepted_min_objective": 1443.498584,
+        "avg_elapsed_seconds": 2.604962,
+        "avg_penalty90_proxy": 1594.486,
+        "cases": 3,
+        "coverage_ratio": 1.0,
+        "covered_tasks": 120,
+        "description": "Current solver deterministic full-coverage base without duplicate task offers.",
+        "duplicate_courier_count": 0,
+        "duplicate_task_count": 0,
+        "invalid_count": 0,
+        "source": "solver.py",
+        "strategy": "deterministic_base",
+        "task_count": 120
+      },
+      "decision": "discarded",
+      "ranking_key": [
+        0,
+        0,
+        0,
+        1443.498584,
+        1594.486,
+        2.604962
+      ],
+      "reason": "ranking key did not improve incumbent",
+      "round": 5,
+      "strategy": "deterministic_base"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+version,parent,tags,summary
+v006,v002,"risk_objective,no_duplicate",Risk-adjusted deterministic objective caused the first major drop.
+v011,v007,"exact_search,small",Restricted exact search only helped tiny.
+v013,v011,"low_overlap",Low-only probabilistic overlap moved the low case strongly.
+v016,v014,"low_overlap_cap,low_too_conservative",Capping low overlap regressed.
+v022,v019,"low_portfolio,bundle_limited,low_bad_shape",Lower-score low portfolio regressed despite local proxy gains.
+v025,v024,"normal_overlap,offer_proxy",Normal single extra offers were platform-confirmed.
+v028,v027,"accepted_cost,normal_overlap",Accepted-cost objective gave the largest normal-case jump.
+v030,v029,"normal_cap40,normal_40_good,normal_30_overshoot",Cap 40 helped large 40-task cases but overshot 30-task cases.
+v031,v030,"size_split",Size split combined v029 30-task and v030 40-task behavior.
+v033,v032,"normal_30_tail",Small 30-task tail relaxation helped high-noise and medium202.
+v034,v033,"normal_30_tail,overshoot",Lower tail floor helped medium203 but hurt high-noise more.
+v038,v037,"accepted_min,normal_overlap",Accepted-min normal overlap was platform-confirmed.
+v043,v040,"accepted_min,low_overlap",Accepted-min low portfolio was the only large low improvement after v019.
+v044,v043,"low_cap2,no_effect",Second single exposure per low task tied.
+v045,v043,"low_bundle,no_effect",Bundle-aware low accepted-min tied.
+v050,v049,"low_reject_reduction,low_regress",Forcing lower reject probability regressed low.
+v051,v049,"low_prune,low_regress",Pruning low overlap regressed more.
+v052,v049,"scarce_gate,scarce_base,no_effect",Expanded scarce gate and base penalty tied.
+v053,v052,"normal40_flexible",Flexible normal40 single placement improved large301.
+v054,v053,"normal40_penalty",Normal40 penalty grid improved both large cases.
+v055,v054,"normal40_high_penalty,regress",Reject penalty 160 was too aggressive for normal40.
+v057,v054,"normal40_tiebreak",Proxy tiebreak improved large301.
+v058,v057,"normal40_tiebreak_window",Wider tiebreak window improved large302.
+v060,v058,"low_aggressive,scarce_drop,low_regress",Aggressive low overlap dominated scarce gain and regressed badly.
+v063,v061,"low_prune,low_regress",Low redundant prune was harmful.
+v064,v058,"scarce_micro,platform_best",Best displayed average, mostly from scarce.
+v065,v064,"low_tail_probe,scarce_regress",Extra low probe lost scarce ground.
+v066,v064,"scarce_repair,scarce_regress",Scarce repair budget lost a little versus v064.
+v067,v066,"file_too_large,failed",Platform job creation failed, likely because solver exceeded safe size.
+v069,v066,"scarce_prune,no_effect",Redundant scarce prune matched v066, not v064.
+v071,v070,"low_fixed_shape,low_flow",Shape-preserving low single-offer flow rematch after v064 tail selection.
+v072,v071,"low_flow_gate,scarce_restore",Gate v071 fixed-flow to 25-34 task low profiles to avoid touching 40-task scarce.
+v073,v072,"prob_layout_restore,scarce_probe",Restore v064 legacy probabilistic helper layout while keeping v072 behavior and file size under 100KB.
+v074,v073,"low_shape_shift,min_cost_flow",Move one duplicate-offer slot between low-willingness tasks and rematch with fixed-total min-cost flow.

@@ -1,0 +1,506 @@
+"""
+Submit entry for the AutoSolver challenge.
+
+The judge imports this file and calls solve(input_text: str) -> list.
+This version avoids Python-version-sensitive features such as dataclasses and
+future annotations so it can run on older Python 3 environments.
+"""
+
+import random
+import time
+
+
+class Candidate(object):
+    __slots__ = ("idx", "task_key", "tasks", "courier", "score", "willingness", "task_mask", "courier_idx")
+
+    def __init__(self, idx, task_key, tasks, courier, score, willingness, task_mask, courier_idx):
+        self.idx = idx
+        self.task_key = task_key
+        self.tasks = tasks
+        self.courier = courier
+        self.score = score
+        self.willingness = willingness
+        self.task_mask = task_mask
+        self.courier_idx = courier_idx
+
+
+class Problem(object):
+    __slots__ = ("candidates", "task_to_bit", "couriers", "full_task_mask")
+
+    def __init__(self, candidates, task_to_bit, couriers, full_task_mask):
+        self.candidates = candidates
+        self.task_to_bit = task_to_bit
+        self.couriers = couriers
+        self.full_task_mask = full_task_mask
+
+
+class SolutionState(object):
+    __slots__ = ("chosen", "task_mask", "courier_mask", "total_score")
+
+    def __init__(self, chosen=None, task_mask=0, courier_mask=0, total_score=0.0):
+        self.chosen = [] if chosen is None else chosen
+        self.task_mask = task_mask
+        self.courier_mask = courier_mask
+        self.total_score = total_score
+
+
+class ProbState(object):
+    __slots__ = ("chosen", "courier_mask", "reject_prob", "total_score")
+
+    def __init__(self, task_count):
+        self.chosen = []
+        self.courier_mask = 0
+        self.reject_prob = [1.0] * task_count
+        self.total_score = 0.0
+
+
+def popcount(value):
+    return bin(value).count("1")
+
+
+def covered_count(state):
+    return popcount(state.task_mask)
+
+
+def parse_input(input_text):
+    lines = input_text.strip().splitlines()
+    if not lines:
+        return Problem([], {}, {}, 0)
+
+    start = 1 if lines[0].startswith("task_id_list") else 0
+    raw_rows = []
+    task_ids = set()
+    courier_ids = set()
+
+    for line in lines[start:]:
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split("\t")
+        if len(parts) < 4:
+            continue
+        task_key, courier, score_text, willingness_text = parts[:4]
+        try:
+            score = float(score_text)
+            willingness = float(willingness_text)
+        except Exception:
+            continue
+        tasks = tuple(t.strip() for t in task_key.split(",") if t.strip())
+        courier = courier.strip()
+        if not tasks or not courier:
+            continue
+        task_key = ",".join(tasks)
+        raw_rows.append((task_key, tasks, courier, score, willingness))
+        task_ids.update(tasks)
+        courier_ids.add(courier)
+
+    task_to_bit = dict((task, i) for i, task in enumerate(sorted(task_ids)))
+    couriers = dict((courier, i) for i, courier in enumerate(sorted(courier_ids)))
+    candidates = []
+
+    for idx, row in enumerate(raw_rows):
+        task_key, tasks, courier, score, willingness = row
+        task_mask = 0
+        for task in tasks:
+            task_mask |= 1 << task_to_bit[task]
+        candidates.append(Candidate(idx, task_key, tasks, courier, score, willingness, task_mask, couriers[courier]))
+
+    full_task_mask = (1 << len(task_to_bit)) - 1
+    return Problem(candidates, task_to_bit, couriers, full_task_mask)
+
+
+def time_budget(problem):
+    n = len(problem.candidates)
+    task_count = len(problem.task_to_bit)
+    if task_count <= 10 or n <= 1500:
+        return 0.25
+    if task_count <= 25 or n <= 12000:
+        return 0.9
+    return 2.5
+
+
+def is_better(candidate, incumbent):
+    if incumbent is None:
+        return True
+    cc = covered_count(candidate)
+    ic = covered_count(incumbent)
+    if cc != ic:
+        return cc > ic
+    if abs(candidate.total_score - incumbent.total_score) > 1e-9:
+        return candidate.total_score < incumbent.total_score
+    return len(candidate.chosen) < len(incumbent.chosen)
+
+
+def greedy_build(problem, ordered):
+    state = SolutionState()
+    for cand in ordered:
+        courier_bit = 1 << cand.courier_idx
+        if state.task_mask & cand.task_mask:
+            continue
+        if state.courier_mask & courier_bit:
+            continue
+        state.chosen.append(cand.idx)
+        state.task_mask |= cand.task_mask
+        state.courier_mask |= courier_bit
+        state.total_score += cand.score
+        if state.task_mask == problem.full_task_mask:
+            break
+    return state
+
+
+def complete_with_singles(problem, state):
+    singles = {}
+    for cand in problem.candidates:
+        if len(cand.tasks) != 1:
+            continue
+        singles.setdefault(cand.task_mask, []).append(cand)
+    for group in singles.values():
+        group.sort(key=lambda c: (c.score - 6.0 * c.willingness, c.score))
+
+    missing = problem.full_task_mask & ~state.task_mask
+    bit = 1
+    while missing:
+        if missing & bit:
+            for cand in singles.get(bit, []):
+                courier_bit = 1 << cand.courier_idx
+                if state.courier_mask & courier_bit:
+                    continue
+                state.chosen.append(cand.idx)
+                state.task_mask |= cand.task_mask
+                state.courier_mask |= courier_bit
+                state.total_score += cand.score
+                break
+        missing &= ~bit
+        bit <<= 1
+    return state
+
+
+def local_same_task_improve(problem, state, deadline):
+    groups = {}
+    for cand in problem.candidates:
+        groups.setdefault(cand.task_mask, []).append(cand)
+    for group in groups.values():
+        group.sort(key=lambda c: (c.score, -c.willingness))
+
+    changed = True
+    while changed and time.perf_counter() < deadline:
+        changed = False
+        chosen_set = set(state.chosen)
+        for pos, old_idx in enumerate(list(state.chosen)):
+            if time.perf_counter() >= deadline:
+                break
+            old = problem.candidates[old_idx]
+            base_courier_mask = state.courier_mask & ~(1 << old.courier_idx)
+            for new in groups.get(old.task_mask, [])[:32]:
+                if new.idx in chosen_set:
+                    continue
+                if base_courier_mask & (1 << new.courier_idx):
+                    continue
+                if new.score + 1e-9 >= old.score:
+                    break
+                state.chosen[pos] = new.idx
+                state.courier_mask = base_courier_mask | (1 << new.courier_idx)
+                state.total_score += new.score - old.score
+                changed = True
+                break
+            if changed:
+                break
+    return state
+
+
+def rebuild_from_best(problem, best, ordered, drop_count, rng):
+    chosen = list(best.chosen)
+    if not chosen:
+        return greedy_build(problem, ordered)
+    chosen.sort(key=lambda idx: problem.candidates[idx].score, reverse=True)
+    drop_pool = chosen[:max(drop_count * 3, drop_count)]
+    dropped = set(rng.sample(drop_pool, min(drop_count, len(drop_pool))))
+
+    state = SolutionState()
+    for idx in best.chosen:
+        if idx in dropped:
+            continue
+        cand = problem.candidates[idx]
+        courier_bit = 1 << cand.courier_idx
+        if state.task_mask & cand.task_mask or state.courier_mask & courier_bit:
+            continue
+        state.chosen.append(idx)
+        state.task_mask |= cand.task_mask
+        state.courier_mask |= courier_bit
+        state.total_score += cand.score
+
+    for cand in ordered:
+        courier_bit = 1 << cand.courier_idx
+        if state.task_mask & cand.task_mask or state.courier_mask & courier_bit:
+            continue
+        state.chosen.append(cand.idx)
+        state.task_mask |= cand.task_mask
+        state.courier_mask |= courier_bit
+        state.total_score += cand.score
+        if state.task_mask == problem.full_task_mask:
+            break
+    return state
+
+
+def solve_problem(problem):
+    if not problem.candidates:
+        return SolutionState()
+
+    deadline = time.perf_counter() + time_budget(problem)
+    candidates = problem.candidates
+    key_fns = [
+        lambda c: (c.score / len(c.tasks), c.score, -c.willingness),
+        lambda c: (-len(c.tasks), c.score / len(c.tasks), c.score),
+        lambda c: (c.score, -len(c.tasks), -c.willingness),
+        lambda c: (c.score - 12.0 * c.willingness, c.score),
+        lambda c: ((c.score / max(c.willingness, 0.01)) / len(c.tasks), c.score),
+    ]
+
+    best = None
+    ordered_variants = []
+    for key_fn in key_fns:
+        ordered = sorted(candidates, key=key_fn)
+        ordered_variants.append(ordered)
+        state = complete_with_singles(problem, greedy_build(problem, ordered))
+        if time.perf_counter() < deadline:
+            state = local_same_task_improve(problem, state, min(deadline, time.perf_counter() + 0.08))
+        if is_better(state, best):
+            best = state
+        if time.perf_counter() >= deadline:
+            return best
+
+    rng = random.Random(301)
+    iteration = 0
+    while time.perf_counter() < deadline:
+        ordered = ordered_variants[iteration % len(ordered_variants)]
+        drop_count = 1 + (iteration % max(1, min(5, len(best.chosen))))
+        state = rebuild_from_best(problem, best, ordered, drop_count, rng)
+        state = complete_with_singles(problem, state)
+        if time.perf_counter() < deadline:
+            state = local_same_task_improve(problem, state, min(deadline, time.perf_counter() + 0.04))
+        if is_better(state, best):
+            best = state
+        iteration += 1
+
+    return best
+
+
+def add_to_prob_state(problem, state, cand):
+    state.chosen.append(cand.idx)
+    state.courier_mask |= 1 << cand.courier_idx
+    state.total_score += cand.score
+    bit = 1
+    task_index = 0
+    mask = cand.task_mask
+    factor = 1.0 - cand.willingness
+    while mask:
+        if mask & bit:
+            state.reject_prob[task_index] *= factor
+            mask &= ~bit
+        bit <<= 1
+        task_index += 1
+
+
+def prob_objective(state, penalty):
+    return state.total_score + penalty * sum(state.reject_prob)
+
+
+def prob_covered_mask(problem, state):
+    return covered_mask_from_chosen(problem, state.chosen)
+
+
+def make_prob_state(problem, chosen):
+    state = ProbState(len(problem.task_to_bit))
+    seen = set()
+    for idx in chosen:
+        if idx in seen:
+            continue
+        cand = problem.candidates[idx]
+        if state.courier_mask & (1 << cand.courier_idx):
+            continue
+        add_to_prob_state(problem, state, cand)
+        seen.add(idx)
+    return state
+
+
+def covered_mask_from_chosen(problem, chosen):
+    mask = 0
+    for idx in chosen:
+        mask |= problem.candidates[idx].task_mask
+    return mask
+
+
+def complete_prob_coverage(problem, state):
+    selected = set(state.chosen)
+    covered = covered_mask_from_chosen(problem, state.chosen)
+    while covered != problem.full_task_mask:
+        missing = problem.full_task_mask & ~covered
+        best = None
+        best_key = None
+        for cand in problem.candidates:
+            if cand.idx in selected:
+                continue
+            if state.courier_mask & (1 << cand.courier_idx):
+                continue
+            new_bits = cand.task_mask & missing
+            if not new_bits:
+                continue
+            key = (-popcount(new_bits), cand.score / popcount(new_bits), -cand.willingness, cand.score)
+            if best is None or key < best_key:
+                best = cand
+                best_key = key
+        if best is None:
+            break
+        add_to_prob_state(problem, state, best)
+        selected.add(best.idx)
+        covered |= best.task_mask
+    return state
+
+
+def prune_prob_state(problem, state, penalty, deadline):
+    changed = True
+    while changed and time.perf_counter() < deadline:
+        changed = False
+        current_value = prob_objective(state, penalty)
+        for idx in list(state.chosen):
+            if time.perf_counter() >= deadline:
+                break
+            trial_chosen = [x for x in state.chosen if x != idx]
+            if covered_mask_from_chosen(problem, trial_chosen) != problem.full_task_mask:
+                continue
+            trial = make_prob_state(problem, trial_chosen)
+            value = prob_objective(trial, penalty)
+            if value + 1e-9 < current_value:
+                state = trial
+                changed = True
+                break
+    return state
+
+
+def positive_marginal_search(problem, seed_chosen, penalty, deadline):
+    state = make_prob_state(problem, seed_chosen)
+    selected = set(state.chosen)
+    min_gain = 1e-7
+
+    while time.perf_counter() < deadline:
+        best = None
+        best_gain = min_gain
+        for cand in problem.candidates:
+            if cand.idx in selected:
+                continue
+            if state.courier_mask & (1 << cand.courier_idx):
+                continue
+
+            q_sum = 0.0
+            mask = cand.task_mask
+            bit = 1
+            task_index = 0
+            while mask:
+                if mask & bit:
+                    q_sum += state.reject_prob[task_index]
+                    mask &= ~bit
+                bit <<= 1
+                task_index += 1
+            gain = penalty * cand.willingness * q_sum - cand.score
+            if gain > best_gain:
+                best_gain = gain
+                best = cand
+
+        if best is None:
+            break
+        add_to_prob_state(problem, state, best)
+        selected.add(best.idx)
+
+    return complete_prob_coverage(problem, state)
+
+
+def solve_probabilistic(problem, deterministic_state):
+    deadline = time.perf_counter() + time_budget(problem)
+    penalties = [80.0, 70.0, 50.0, 90.0, 100.0, 120.0, 150.0]
+    seeds = [[], deterministic_state.chosen]
+    best = None
+    best_value = None
+
+    for seed in seeds:
+        for penalty in penalties:
+            if time.perf_counter() >= deadline:
+                break
+            state = positive_marginal_search(problem, seed, penalty, deadline)
+            if prob_covered_mask(problem, state) != problem.full_task_mask:
+                continue
+            value = prob_objective(state, 90.0)
+            if best is None or value < best_value:
+                best = state
+                best_value = value
+
+    if best is not None and time.perf_counter() < deadline:
+        best = prune_prob_state(problem, best, 90.0, min(deadline, time.perf_counter() + 0.15))
+    return best
+
+
+def validate_solution(problem, state):
+    task_mask = 0
+    courier_mask = 0
+    for idx in state.chosen:
+        if idx < 0 or idx >= len(problem.candidates):
+            return False
+        cand = problem.candidates[idx]
+        courier_bit = 1 << cand.courier_idx
+        if task_mask & cand.task_mask:
+            return False
+        if courier_mask & courier_bit:
+            return False
+        task_mask |= cand.task_mask
+        courier_mask |= courier_bit
+    return True
+
+
+def validate_prob_solution(problem, state):
+    courier_mask = 0
+    task_mask = 0
+    for idx in state.chosen:
+        if idx < 0 or idx >= len(problem.candidates):
+            return False
+        cand = problem.candidates[idx]
+        courier_bit = 1 << cand.courier_idx
+        if courier_mask & courier_bit:
+            return False
+        courier_mask |= courier_bit
+        task_mask |= cand.task_mask
+    return task_mask == problem.full_task_mask
+
+
+def render_solution(problem, state):
+    result = []
+    for idx in state.chosen:
+        cand = problem.candidates[idx]
+        result.append((cand.task_key, [cand.courier]))
+    return result
+
+
+def render_prob_solution(problem, state):
+    grouped = {}
+    order = []
+    for idx in state.chosen:
+        cand = problem.candidates[idx]
+        if cand.task_key not in grouped:
+            grouped[cand.task_key] = []
+            order.append(cand.task_key)
+        grouped[cand.task_key].append(cand.courier)
+    return [(task_key, grouped[task_key]) for task_key in order]
+
+
+def solve(input_text):
+    problem = parse_input(input_text)
+    deterministic_state = solve_problem(problem)
+    if not validate_solution(problem, deterministic_state):
+        ordered = sorted(problem.candidates, key=lambda c: (c.score, -len(c.tasks), -c.willingness))
+        deterministic_state = greedy_build(problem, ordered)
+
+    if len(problem.task_to_bit) > 10 and len(problem.task_to_bit) <= 20:
+        return render_solution(problem, deterministic_state)
+
+    prob_state = solve_probabilistic(problem, deterministic_state)
+    if prob_state is not None and validate_prob_solution(problem, prob_state):
+        return render_prob_solution(problem, prob_state)
+    return render_solution(problem, deterministic_state)
